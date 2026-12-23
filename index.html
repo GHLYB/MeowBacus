@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#141210" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="喵算盘" />
+    <link rel="icon" type="image/svg+xml" href="./cat-icon.svg" />
+    <link rel="apple-touch-icon" href="./cat-icon.svg" />
+    <title>喵算盘 · 猫咪科学喂食量计算与成长追踪</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('cat_feeder_theme');
+          var theme = saved === 'light' ? 'light' : 'dark';
+          var root = document.documentElement;
+          if (theme === 'dark') {
+            root.classList.add('dark');
+          } else {
+            root.classList.remove('dark');
+          }
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) {
+            meta.setAttribute('content', theme === 'dark' ? '#141210' : '#D97736');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-[#FAF8F5] text-[#2C241E] antialiased transition-colors duration-200 selection:bg-[#FDE7D4] selection:text-[#8A3F13] dark:bg-[#141210] dark:text-[#F3EDE6] dark:selection:bg-[#5E3317] dark:selection:text-[#FFE7D1]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
