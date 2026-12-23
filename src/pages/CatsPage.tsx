@@ -138,7 +138,7 @@ export const CatsPage: React.FC = () => {
                         </div>
                       </div>
                     </div>
-                    <div className="text-right tabular-nums">
+                    <div className="shrink-0 whitespace-nowrap text-right tabular-nums">
                       <div className="text-sm font-extrabold text-[#2C241E] dark:text-[#F3EDE6]">
                         {latest ? `${latest.weightKg} kg` : '--'}
                       </div>
@@ -157,14 +157,14 @@ export const CatsPage: React.FC = () => {
             <div className="space-y-5 lg:col-span-8">
               <div className="rounded-2xl border border-[#EFECE6] bg-white p-5 shadow-xs dark:border-[#2E2924] dark:bg-[#1E1B18]">
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="flex items-center gap-3.5">
+                  <div className="flex min-w-0 items-center gap-3.5">
                     <div
-                      className="flex h-12 w-12 items-center justify-center rounded-2xl text-lg font-extrabold text-white"
+                      className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-lg font-extrabold text-white"
                       style={{ backgroundColor: activeCat.avatarColor }}
                     >
                       {activeCat.name.slice(0, 1)}
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <h3 className="text-lg font-extrabold text-[#2C241E] dark:text-[#F5EFE8]">
                         {activeCat.name}
                       </h3>
@@ -281,64 +281,120 @@ export const CatsPage: React.FC = () => {
                     暂无称重记录，请前往“今日驾驶舱”录入体重。
                   </p>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs tabular-nums">
-                      <thead className="border-b border-[#EFECE6] text-[#8C7B6E] dark:border-[#2E2924] dark:text-[#9E9287]">
-                        <tr>
-                          <th className="py-2 pr-3">日期</th>
-                          <th className="py-2 pr-3">体重(kg)</th>
-                          <th className="py-2 pr-3">当时阶段</th>
-                          <th className="py-2 pr-3">DER(kJ)</th>
-                          <th className="py-2 pr-3">推荐克重</th>
-                          <th className="py-2 pr-3">喂食器</th>
-                          <th className="py-2 pr-3">备注</th>
-                          <th className="py-2 text-right">操作</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#F5F1EB] dark:divide-[#2A2521]">
-                        {activeRecords.map((rec) => (
-                          <tr
-                            key={rec.id}
-                            className="hover:bg-[#FCFBF9] dark:hover:bg-[#25211D]"
-                          >
-                            <td className="py-2.5 pr-3 font-medium text-[#2C241E] dark:text-[#F3EDE6]">
-                              {rec.recordedDate}
-                            </td>
-                            <td className="py-2.5 pr-3 font-bold text-[#2C241E] dark:text-[#F3EDE6]">
-                              {rec.weightKg.toFixed(2)}
-                            </td>
-                            <td className="py-2.5 pr-3 text-[#6E6055] dark:text-[#B5A99E]">
-                              {rec.stageLabelSnapshot}
-                            </td>
-                            <td className="py-2.5 pr-3 text-[#6E6055] dark:text-[#B5A99E]">
-                              {rec.derKjSnapshot}
-                            </td>
-                            <td className="py-2.5 pr-3 font-bold text-[#D97736] dark:text-[#F09A58]">
-                              {rec.recommendedPrimaryGrams} g
-                            </td>
-                            <td className="py-2.5 pr-3 text-[#52463D] dark:text-[#DED4C9]">
-                              {rec.recommendedFeederPortions
-                                ? `${rec.recommendedFeederPortions} 份`
-                                : '--'}
-                            </td>
-                            <td className="max-w-[140px] truncate py-2.5 pr-3 text-[#8C7B6E] dark:text-[#9E9287]">
-                              {rec.notes || '--'}
-                            </td>
-                            <td className="py-2.5 text-right">
-                              <button
-                                type="button"
-                                onClick={() => deleteWeightRecord(rec.id)}
-                                className="rounded p-1 text-[#A89A8E] hover:bg-rose-50 hover:text-rose-600 dark:text-[#8E8278] dark:hover:bg-rose-950/50 dark:hover:text-rose-400"
-                                title="删除此记录"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            </td>
+                  <>
+                    {/* 手机端清爽卡片视图（< 640px，避免多列表格挤压竖排） */}
+                    <div className="space-y-2.5 sm:hidden">
+                      {activeRecords.map((rec) => (
+                        <div
+                          key={rec.id}
+                          className="rounded-xl border border-[#EFECE6] bg-[#FCFBF9] p-3 text-xs tabular-nums dark:border-[#302A25] dark:bg-[#25211D]"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <span className="whitespace-nowrap font-semibold text-[#2C241E] dark:text-[#F3EDE6]">
+                                {rec.recordedDate}
+                              </span>
+                              <span className="rounded-md bg-[#FAF4EC] px-2 py-0.5 font-extrabold text-[#2C241E] dark:bg-[#31271F] dark:text-[#F5EFE8]">
+                                {rec.weightKg.toFixed(2)} kg
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => deleteWeightRecord(rec.id)}
+                              className="rounded p-1 text-[#A89A8E] hover:bg-rose-50 hover:text-rose-600 dark:text-[#8E8278] dark:hover:bg-rose-950/50 dark:hover:text-rose-400"
+                              title="删除此记录"
+                              aria-label="删除此记录"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+
+                          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+                            <span className="font-bold text-[#D97736] dark:text-[#F09A58]">
+                              推荐 {rec.recommendedPrimaryGrams} g/天
+                            </span>
+                            {rec.recommendedFeederPortions && (
+                              <span className="text-[#52463D] dark:text-[#DED4C9]">
+                                喂食器 {rec.recommendedFeederPortions} 份
+                              </span>
+                            )}
+                            <span className="text-[#8C7B6E] dark:text-[#9E9287]">
+                              DER {rec.derKjSnapshot} kJ
+                            </span>
+                          </div>
+
+                          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[11px] text-[#7D6E63] dark:text-[#A3968B]">
+                            <span>{rec.stageLabelSnapshot}</span>
+                            {rec.notes && (
+                              <span className="text-[#8C7B6E] dark:text-[#8E8278]">
+                                备注：{rec.notes}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* 平板与桌面端完整数据表格（>= 640px） */}
+                    <div className="hidden overflow-x-auto sm:block">
+                      <table className="w-full min-w-[660px] text-left text-xs tabular-nums">
+                        <thead className="border-b border-[#EFECE6] text-[#8C7B6E] dark:border-[#2E2924] dark:text-[#9E9287]">
+                          <tr className="whitespace-nowrap">
+                            <th className="py-2 pr-3">日期</th>
+                            <th className="py-2 pr-3">体重(kg)</th>
+                            <th className="py-2 pr-3">当时阶段</th>
+                            <th className="py-2 pr-3">DER(kJ)</th>
+                            <th className="py-2 pr-3">推荐克重</th>
+                            <th className="py-2 pr-3">喂食器</th>
+                            <th className="py-2 pr-3">备注</th>
+                            <th className="py-2 text-right">操作</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                        </thead>
+                        <tbody className="divide-y divide-[#F5F1EB] dark:divide-[#2A2521]">
+                          {activeRecords.map((rec) => (
+                            <tr
+                              key={rec.id}
+                              className="hover:bg-[#FCFBF9] dark:hover:bg-[#25211D]"
+                            >
+                              <td className="whitespace-nowrap py-2.5 pr-3 font-medium text-[#2C241E] dark:text-[#F3EDE6]">
+                                {rec.recordedDate}
+                              </td>
+                              <td className="whitespace-nowrap py-2.5 pr-3 font-bold text-[#2C241E] dark:text-[#F3EDE6]">
+                                {rec.weightKg.toFixed(2)}
+                              </td>
+                              <td className="whitespace-nowrap py-2.5 pr-3 text-[#6E6055] dark:text-[#B5A99E]">
+                                {rec.stageLabelSnapshot}
+                              </td>
+                              <td className="whitespace-nowrap py-2.5 pr-3 text-[#6E6055] dark:text-[#B5A99E]">
+                                {rec.derKjSnapshot}
+                              </td>
+                              <td className="whitespace-nowrap py-2.5 pr-3 font-bold text-[#D97736] dark:text-[#F09A58]">
+                                {rec.recommendedPrimaryGrams} g
+                              </td>
+                              <td className="whitespace-nowrap py-2.5 pr-3 text-[#52463D] dark:text-[#DED4C9]">
+                                {rec.recommendedFeederPortions
+                                  ? `${rec.recommendedFeederPortions} 份`
+                                  : '--'}
+                              </td>
+                              <td className="max-w-[140px] truncate py-2.5 pr-3 text-[#8C7B6E] dark:text-[#9E9287]">
+                                {rec.notes || '--'}
+                              </td>
+                              <td className="whitespace-nowrap py-2.5 text-right">
+                                <button
+                                  type="button"
+                                  onClick={() => deleteWeightRecord(rec.id)}
+                                  className="rounded p-1 text-[#A89A8E] hover:bg-rose-50 hover:text-rose-600 dark:text-[#8E8278] dark:hover:bg-rose-950/50 dark:hover:text-rose-400"
+                                  title="删除此记录"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
                 )}
               </div>
 
@@ -377,13 +433,13 @@ export const CatsPage: React.FC = () => {
                     type="text"
                     value={evtTitle}
                     onChange={(e) => setEvtTitle(e.target.value)}
-                    placeholder="事件说明（如：切换成猫粮、绝育）"
-                    className="min-w-[180px] flex-1 rounded-lg border border-[#E5DDD3] bg-white px-2.5 py-1.5 text-xs dark:border-[#3D352E] dark:bg-[#171411] dark:text-[#F3EDE6]"
+                    placeholder="事件说明（如：换粮、绝育）"
+                    className="min-w-[140px] flex-1 rounded-lg border border-[#E5DDD3] bg-white px-2.5 py-1.5 text-xs dark:border-[#3D352E] dark:bg-[#171411] dark:text-[#F3EDE6]"
                     required
                   />
                   <button
                     type="submit"
-                    className="rounded-lg bg-[#2C241E] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#42372E] dark:bg-[#D97736] dark:hover:bg-[#C26528]"
+                    className="shrink-0 whitespace-nowrap rounded-lg bg-[#2C241E] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#42372E] dark:bg-[#D97736] dark:hover:bg-[#C26528]"
                   >
                     + 打点记录
                   </button>
@@ -394,18 +450,18 @@ export const CatsPage: React.FC = () => {
                     {activeEvents.map((ev) => (
                       <div
                         key={ev.id}
-                        className="inline-flex items-center gap-2 rounded-xl border border-[#EFECE6] bg-[#FAF7F2] px-3 py-1.5 text-xs dark:border-[#302A25] dark:bg-[#25211D]"
+                        className="inline-flex max-w-full items-center gap-2 rounded-xl border border-[#EFECE6] bg-[#FAF7F2] px-3 py-1.5 text-xs dark:border-[#302A25] dark:bg-[#25211D]"
                       >
-                        <span className="font-semibold text-[#D97736] tabular-nums dark:text-[#F09A58]">
+                        <span className="shrink-0 whitespace-nowrap font-semibold text-[#D97736] tabular-nums dark:text-[#F09A58]">
                           {ev.eventDate}
                         </span>
-                        <span className="text-[#2C241E] dark:text-[#F3EDE6]">
+                        <span className="min-w-0 break-words text-[#2C241E] dark:text-[#F3EDE6]">
                           {ev.title}
                         </span>
                         <button
                           type="button"
                           onClick={() => deleteCatEvent(ev.id)}
-                          className="text-[#A89A8E] hover:text-rose-600 dark:text-[#8E8278] dark:hover:text-rose-400"
+                          className="shrink-0 text-[#A89A8E] hover:text-rose-600 dark:text-[#8E8278] dark:hover:text-rose-400"
                           title="移除"
                         >
                           <Trash2 className="h-3 w-3" />

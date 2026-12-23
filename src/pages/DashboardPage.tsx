@@ -309,7 +309,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   ? `${familySummary.totalPortions} 份`
                   : '未开启'}
                 {familySummary.hasFeeder && (
-                  <span className="ml-1 text-xs font-medium text-[#A35421] dark:text-[#E7A16B]">
+                  <span className="ml-1 inline-block whitespace-nowrap text-xs font-medium text-[#A35421] dark:text-[#E7A16B]">
                     ({familySummary.totalFeederGrams}g)
                   </span>
                 )}
@@ -338,7 +338,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   ? `约 ${familySummary.bagDays} 天`
                   : '--'}
                 {familySummary.activeBagWeightKg && (
-                  <span className="ml-1 text-xs font-medium text-[#7D6E63] dark:text-[#9E9287]">
+                  <span className="ml-1 inline-block whitespace-nowrap text-xs font-medium text-[#7D6E63] dark:text-[#9E9287]">
                     ({familySummary.activeBagWeightKg}kg袋)
                   </span>
                 )}

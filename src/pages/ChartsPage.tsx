@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type * as echarts from 'echarts';
 import { BarChart3, LineChart, Sparkles } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -15,6 +15,20 @@ interface ChartsPageProps {
   initialCatId?: string;
 }
 
+function useIsCompactScreen(): boolean {
+  const [compact, setCompact] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 640 : false
+  );
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 639px)');
+    const update = () => setCompact(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+  return compact;
+}
+
 export const ChartsPage: React.FC<ChartsPageProps> = ({ initialCatId }) => {
   const {
     cats,
@@ -26,6 +40,7 @@ export const ChartsPage: React.FC<ChartsPageProps> = ({ initialCatId }) => {
     getFoodById,
   } = useApp();
   const { isDark } = useTheme();
+  const isCompact = useIsCompactScreen();
 
   const [selectedCatId, setSelectedCatId] = useState<string>(
     initialCatId && cats.some((c) => c.id === initialCatId)
@@ -147,7 +162,12 @@ export const ChartsPage: React.FC<ChartsPageProps> = ({ initialCatId }) => {
         textStyle: { color: chartColors.legendText, fontSize: 12 },
         pageTextStyle: { color: chartColors.legendPageText },
       },
-      grid: { left: 50, right: 54, top: 38, bottom: 52 },
+      grid: {
+        left: isCompact ? 40 : 50,
+        right: isCompact ? 42 : 54,
+        top: 38,
+        bottom: 52,
+      },
       xAxis: {
         type: 'category',
         data: xData,
@@ -204,7 +224,7 @@ export const ChartsPage: React.FC<ChartsPageProps> = ({ initialCatId }) => {
         },
       ],
     };
-  }, [activeCat, getRecordsForCat, catEvents, singleXAxis, chartColors, isDark]);
+  }, [activeCat, getRecordsForCat, catEvents, singleXAxis, chartColors, isDark, isCompact]);
 
   // 图表 2：多猫横向对比
   const multiCatOption = useMemo<echarts.EChartsOption>(() => {
@@ -234,7 +254,12 @@ export const ChartsPage: React.FC<ChartsPageProps> = ({ initialCatId }) => {
           textStyle: { color: chartColors.legendText, fontSize: 12 },
           pageTextStyle: { color: chartColors.legendPageText },
         },
-        grid: { left: 50, right: 28, top: 38, bottom: 68 },
+        grid: {
+          left: isCompact ? 40 : 50,
+          right: isCompact ? 16 : 28,
+          top: 38,
+          bottom: 68,
+        },
         xAxis: {
           type: 'value',
           name: '月龄 (月)',
@@ -296,7 +321,12 @@ export const ChartsPage: React.FC<ChartsPageProps> = ({ initialCatId }) => {
         textStyle: { color: chartColors.legendText, fontSize: 12 },
         pageTextStyle: { color: chartColors.legendPageText },
       },
-      grid: { left: 50, right: 24, top: 38, bottom: 52 },
+      grid: {
+        left: isCompact ? 40 : 50,
+        right: isCompact ? 16 : 24,
+        top: 38,
+        bottom: 52,
+      },
       xAxis: {
         type: 'category',
         data: allDates,
@@ -334,7 +364,7 @@ export const ChartsPage: React.FC<ChartsPageProps> = ({ initialCatId }) => {
         };
       }),
     };
-  }, [cats, getRecordsForCat, compareXAxis, compareMetric, chartColors]);
+  }, [cats, getRecordsForCat, compareXAxis, compareMetric, chartColors, isCompact]);
 
   // 图表 3A：体重 vs 每日喂食克重多阶段理论关系图
   const weightVsGramsOption = useMemo<echarts.EChartsOption>(() => {
@@ -348,7 +378,7 @@ export const ChartsPage: React.FC<ChartsPageProps> = ({ initialCatId }) => {
 
     const stageSeries: echarts.SeriesOption[] = [
       {
-        name: '幼猫快速生长 (0-3.5m · K=2.5)',
+        name: isCompact ? '幼猫早期(2.5)' : '幼猫快速生长 (0-3.5m · K=2.5)',
         type: 'line',
         smooth: true,
         showSymbol: false,
@@ -358,7 +388,7 @@ export const ChartsPage: React.FC<ChartsPageProps> = ({ initialCatId }) => {
           .map((w) => [w, toG(calculateRerKj(w) * 2.5)]),
       },
       {
-        name: '幼猫中期已绝育 (6m · K=1.75)',
+        name: isCompact ? '幼猫绝育(1.75)' : '幼猫中期已绝育 (6m · K=1.75)',
         type: 'line',
         smooth: true,
         showSymbol: false,
@@ -368,7 +398,7 @@ export const ChartsPage: React.FC<ChartsPageProps> = ({ initialCatId }) => {
           .map((w) => [w, toG(calculateRerKj(w) * 1.75)]),
       },
       {
-        name: '成年未绝育 (K=1.4)',
+        name: isCompact ? '成年未绝育(1.4)' : '成年未绝育 (K=1.4)',
         type: 'line',
         smooth: true,
         showSymbol: false,
@@ -378,7 +408,7 @@ export const ChartsPage: React.FC<ChartsPageProps> = ({ initialCatId }) => {
           .map((w) => [w, toG(calculateRerKj(w) * 1.4)]),
       },
       {
-        name: '成年已绝育·室内常规 (WSAVA K=1.2)',
+        name: isCompact ? '成年绝育(1.2)' : '成年已绝育·室内常规 (WSAVA K=1.2)',
         type: 'line',
         smooth: true,
         showSymbol: false,
@@ -388,7 +418,7 @@ export const ChartsPage: React.FC<ChartsPageProps> = ({ initialCatId }) => {
           .map((w) => [w, toG(calculateRerKj(w) * 1.2)]),
       },
       {
-        name: '室内已绝育·FEDIAF下限 (75×BW^0.67)',
+        name: isCompact ? 'FEDIAF下限' : '室内已绝育·FEDIAF下限 (75×BW^0.67)',
         type: 'line',
         smooth: true,
         showSymbol: false,
@@ -398,7 +428,7 @@ export const ChartsPage: React.FC<ChartsPageProps> = ({ initialCatId }) => {
           .map((w) => [w, toG(75 * Math.pow(w, 0.67) * KJ_PER_KCAL)]),
       },
       {
-        name: '安全减重期 (0.8×RER理想体重)',
+        name: isCompact ? '减重期(0.8)' : '安全减重期 (0.8×RER理想体重)',
         type: 'line',
         smooth: true,
         showSymbol: false,
@@ -408,41 +438,52 @@ export const ChartsPage: React.FC<ChartsPageProps> = ({ initialCatId }) => {
           .map((w) => [w, toG(calculateRerKj(w) * 0.8)]),
       },
       {
-        name: '我家猫咪当前位置',
+        name: isCompact ? '猫咪当前位置' : '我家猫咪当前位置',
         type: 'scatter',
-        symbolSize: 15,
+        symbolSize: isCompact ? 12 : 15,
         z: 10,
+        labelLayout: {
+          hideOverlap: true,
+        },
         label: {
           show: true,
-          position: 'top',
           formatter: (p: unknown) => {
             const item = p as { data: { catName: string; grams: number } };
-            return `${item.data.catName} (${item.data.grams}g)`;
+            return isCompact
+              ? item.data.catName
+              : `${item.data.catName} (${item.data.grams}g)`;
           },
-          fontSize: 11,
+          fontSize: isCompact ? 10 : 11,
           fontWeight: 'bold',
           color: chartColors.scatterLabelText,
           backgroundColor: chartColors.scatterLabelBg,
-          padding: [2, 6],
+          padding: [2, 5],
           borderRadius: 6,
         },
-        data: currentCatSnapshots.map((s) => ({
-          value: [s.weightKg, s.grams],
-          catName: s.cat.name,
-          grams: s.grams,
-          stage: s.stageLabel,
-          itemStyle: {
-            color: s.cat.avatarColor,
-            borderColor: chartColors.scatterBorder,
-            borderWidth: 2,
-          },
-        })),
+        data: [...currentCatSnapshots]
+          .sort((a, b) => a.weightKg - b.weightKg)
+          .map((s, idx) => ({
+            value: [s.weightKg, s.grams],
+            catName: s.cat.name,
+            grams: s.grams,
+            stage: s.stageLabel,
+            label: {
+              position: idx % 2 === 0 ? ('top' as const) : ('bottom' as const),
+              distance: 6,
+            },
+            itemStyle: {
+              color: s.cat.avatarColor,
+              borderColor: chartColors.scatterBorder,
+              borderWidth: 2,
+            },
+          })),
       },
     ];
 
     return {
       tooltip: {
         trigger: 'item',
+        confine: true,
         backgroundColor: chartColors.tooltipBg,
         borderColor: chartColors.tooltipBorder,
         textStyle: { color: chartColors.tooltipText, fontSize: 12 },
@@ -461,17 +502,28 @@ export const ChartsPage: React.FC<ChartsPageProps> = ({ initialCatId }) => {
       legend: {
         bottom: 2,
         type: 'scroll',
-        textStyle: { color: chartColors.legendText, fontSize: 11 },
+        itemWidth: isCompact ? 14 : 20,
+        itemGap: isCompact ? 8 : 12,
+        textStyle: {
+          color: chartColors.legendText,
+          fontSize: isCompact ? 10 : 11,
+        },
         pageTextStyle: { color: chartColors.legendPageText },
       },
-      grid: { left: 52, right: 24, top: 38, bottom: 68 },
+      grid: {
+        left: isCompact ? 40 : 52,
+        right: isCompact ? 14 : 24,
+        top: 38,
+        bottom: 68,
+      },
       xAxis: {
         type: 'value',
         name: '体重 (kg)',
         nameLocation: 'middle',
         nameGap: 22,
-        min: 0.5,
-        max: 7.5,
+        min: 0,
+        max: 8,
+        interval: isCompact ? 2 : 1,
         nameTextStyle: { color: chartColors.axisLabel, fontSize: 11 },
         axisLine: { lineStyle: { color: chartColors.axisLine } },
         axisLabel: { color: chartColors.axisLabel, fontSize: 11 },
@@ -481,7 +533,7 @@ export const ChartsPage: React.FC<ChartsPageProps> = ({ initialCatId }) => {
       },
       yAxis: {
         type: 'value',
-        name: '每日喂食克重 (g)',
+        name: isCompact ? '克重(g)' : '每日喂食克重 (g)',
         nameTextStyle: { color: chartColors.axisLabel, fontSize: 11 },
         axisLabel: { color: chartColors.axisLabel, fontSize: 11 },
         splitLine: {
@@ -490,7 +542,7 @@ export const ChartsPage: React.FC<ChartsPageProps> = ({ initialCatId }) => {
       },
       series: stageSeries,
     };
-  }, [simFood, currentCatSnapshots, chartColors]);
+  }, [simFood, currentCatSnapshots, chartColors, isCompact]);
 
   // 图表 3B：年龄 vs 全生命周期喂食量与典型体重演变仿真
   const lifecycleOption = useMemo<echarts.EChartsOption>(() => {
@@ -524,6 +576,7 @@ export const ChartsPage: React.FC<ChartsPageProps> = ({ initialCatId }) => {
     return {
       tooltip: {
         trigger: 'axis',
+        confine: true,
         backgroundColor: chartColors.tooltipBg,
         borderColor: chartColors.tooltipBorder,
         textStyle: { color: chartColors.tooltipText, fontSize: 12 },
@@ -531,10 +584,20 @@ export const ChartsPage: React.FC<ChartsPageProps> = ({ initialCatId }) => {
       legend: {
         bottom: 2,
         type: 'scroll',
-        textStyle: { color: chartColors.legendText, fontSize: 11 },
+        itemWidth: isCompact ? 14 : 20,
+        itemGap: isCompact ? 8 : 12,
+        textStyle: {
+          color: chartColors.legendText,
+          fontSize: isCompact ? 10 : 11,
+        },
         pageTextStyle: { color: chartColors.legendPageText },
       },
-      grid: { left: 50, right: 54, top: 38, bottom: 54 },
+      grid: {
+        left: isCompact ? 40 : 50,
+        right: isCompact ? 40 : 54,
+        top: 38,
+        bottom: 54,
+      },
       xAxis: {
         type: 'category',
         data: ageNodes.map((n) => n.label),
@@ -544,7 +607,7 @@ export const ChartsPage: React.FC<ChartsPageProps> = ({ initialCatId }) => {
       yAxis: [
         {
           type: 'value',
-          name: '每日喂食量 (g)',
+          name: isCompact ? '克重(g)' : '每日喂食量 (g)',
           nameTextStyle: { color: chartColors.axisLabel, fontSize: 11 },
           axisLabel: { color: chartColors.axisLabel, fontSize: 11 },
           splitLine: {
@@ -553,7 +616,7 @@ export const ChartsPage: React.FC<ChartsPageProps> = ({ initialCatId }) => {
         },
         {
           type: 'value',
-          name: '参考体重 (kg)',
+          name: isCompact ? '体重(kg)' : '参考体重 (kg)',
           nameTextStyle: { color: chartColors.axisLabel, fontSize: 11 },
           axisLabel: { color: chartColors.axisLabel, fontSize: 11 },
           splitLine: { show: false },
@@ -561,7 +624,7 @@ export const ChartsPage: React.FC<ChartsPageProps> = ({ initialCatId }) => {
       ],
       series: [
         {
-          name: '常规家养（6月龄绝育）喂食量 (g)',
+          name: isCompact ? '6月绝育(g)' : '常规家养（6月龄绝育）喂食量 (g)',
           type: 'line',
           smooth: true,
           yAxisIndex: 0,
@@ -575,7 +638,7 @@ export const ChartsPage: React.FC<ChartsPageProps> = ({ initialCatId }) => {
           data: neuterGrams,
         },
         {
-          name: '未绝育喂食量 (g)',
+          name: isCompact ? '未绝育(g)' : '未绝育喂食量 (g)',
           type: 'line',
           smooth: true,
           yAxisIndex: 0,
@@ -584,7 +647,9 @@ export const ChartsPage: React.FC<ChartsPageProps> = ({ initialCatId }) => {
           data: intactGrams,
         },
         {
-          name: `标准生长体重曲线 (成年 ${simAdultWeight}kg)`,
+          name: isCompact
+            ? `体重(${simAdultWeight}kg)`
+            : `标准生长体重曲线 (成年 ${simAdultWeight}kg)`,
           type: 'line',
           smooth: true,
           yAxisIndex: 1,
@@ -594,7 +659,7 @@ export const ChartsPage: React.FC<ChartsPageProps> = ({ initialCatId }) => {
         },
       ],
     };
-  }, [simFood, simAdultWeight, chartColors, isDark]);
+  }, [simFood, simAdultWeight, chartColors, isDark, isCompact]);
 
   return (
     <div className="space-y-5">
@@ -662,24 +727,26 @@ export const ChartsPage: React.FC<ChartsPageProps> = ({ initialCatId }) => {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 text-xs">
-            <span className="text-[#7D6E63] dark:text-[#A3968B]">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="whitespace-nowrap text-[#7D6E63] dark:text-[#A3968B]">
               参考成年体型：
             </span>
-            {[3.5, 4.2, 5.0, 6.5].map((w) => (
-              <button
-                key={w}
-                type="button"
-                onClick={() => setSimAdultWeight(w)}
-                className={`rounded-lg px-2.5 py-1 font-semibold tabular-nums transition ${
-                  simAdultWeight === w
-                    ? 'bg-[#D97736] text-white'
-                    : 'bg-[#FAF7F2] text-[#6E6055] hover:bg-[#EFECE6] dark:bg-[#26221E] dark:text-[#B5A99E] dark:hover:bg-[#312B26]'
-                }`}
-              >
-                {w}kg
-              </button>
-            ))}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[3.5, 4.2, 5.0, 6.5].map((w) => (
+                <button
+                  key={w}
+                  type="button"
+                  onClick={() => setSimAdultWeight(w)}
+                  className={`whitespace-nowrap rounded-lg px-2.5 py-1 font-semibold tabular-nums transition ${
+                    simAdultWeight === w
+                      ? 'bg-[#D97736] text-white'
+                      : 'bg-[#FAF7F2] text-[#6E6055] hover:bg-[#EFECE6] dark:bg-[#26221E] dark:text-[#B5A99E] dark:hover:bg-[#312B26]'
+                  }`}
+                >
+                  {w}kg
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 

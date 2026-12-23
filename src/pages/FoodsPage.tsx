@@ -459,7 +459,7 @@ export const FoodsPage: React.FC = () => {
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-medium text-[#52463D] dark:text-[#CFC3B8]">
                     单袋/单罐净重（g，选填）
