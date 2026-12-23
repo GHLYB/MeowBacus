@@ -157,10 +157,28 @@ export interface CatEvent {
   notes: string;
 }
 
+export type ThemePreference = 'dark' | 'light';
+
+export interface AppPreferences {
+  theme: ThemePreference;
+}
+
+export type StorageMode = 'sqlite_server' | 'indexeddb_local';
+
+export interface ServerHealthInfo {
+  ok: boolean;
+  mode: 'sqlite';
+  version: string;
+  dbFile: string;
+  lanUrls: string[];
+  serverTime: string;
+}
+
 export interface AppBackupPayload {
   schemaVersion: number;
   exportedAt: string;
   appName: string;
+  preferences?: AppPreferences;
   cats: CatProfile[];
   foods: FoodItem[];
   feedingPlans: FeedingPlan[];

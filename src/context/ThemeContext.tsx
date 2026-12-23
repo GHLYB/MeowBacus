@@ -6,7 +6,7 @@ import React, {
   useMemo,
   useState,
 } from 'react';
-import { db } from '../storage/db';
+import { detectAndSelectStorage, getActiveStorage } from '../storage/runtime';
 
 export type ThemeMode = 'dark' | 'light';
 
@@ -17,6 +17,8 @@ interface ThemeContextValue {
   isDark: boolean;
   setTheme: (mode: ThemeMode) => void;
   toggleTheme: () => void;
+  /** 从后端同步或导入 v2 备份时更新当前主题（不重复触发远程写入） */
+  syncThemeFromExternal: (mode: ThemeMode) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -30,7 +32,6 @@ function readInitialTheme(): ThemeMode {
   } catch {
     // ignore storage errors
   }
-  // 默认深色模式
   return 'dark';
 }
 
@@ -56,20 +57,26 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
     applyThemeToDom(theme);
   }, [theme]);
 
-  // 启动时如果 localStorage 为空但 IndexedDB 中曾记录过主题，则回补同步
+  // 启动探测存储模式后，从对应存储读取持久化的主题偏好
   useEffect(() => {
     let mounted = true;
     (async () => {
       try {
-        const ls = localStorage.getItem(THEME_STORAGE_KEY);
-        if (!ls) {
-          const entry = await db.appMeta.get('theme');
-          if (
-            mounted &&
-            (entry?.value === 'light' || entry?.value === 'dark')
-          ) {
-            setThemeState(entry.value);
-            localStorage.setItem(THEME_STORAGE_KEY, entry.value);
+        const { storage, mode } = await detectAndSelectStorage();
+        const prefs = await storage.getPreferences();
+        if (
+          mounted &&
+          (prefs.theme === 'light' || prefs.theme === 'dark')
+        ) {
+          // 在 SQLite 家庭主机模式下，以服务端存储为准；便携模式下仅在 localStorage 为空时回补
+          const hasLocal = !!localStorage.getItem(THEME_STORAGE_KEY);
+          if (mode === 'sqlite_server' || !hasLocal) {
+            setThemeState(prefs.theme);
+            try {
+              localStorage.setItem(THEME_STORAGE_KEY, prefs.theme);
+            } catch {
+              // ignore
+            }
           }
         }
       } catch {
@@ -81,6 +88,16 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
     };
   }, []);
 
+  const syncThemeFromExternal = useCallback((mode: ThemeMode) => {
+    setThemeState(mode);
+    applyThemeToDom(mode);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, mode);
+    } catch {
+      // ignore
+    }
+  }, []);
+
   const setTheme = useCallback((mode: ThemeMode) => {
     setThemeState(mode);
     applyThemeToDom(mode);
@@ -89,7 +106,9 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
     } catch {
       // ignore
     }
-    db.appMeta.put({ key: 'theme', value: mode }).catch(() => {});
+    getActiveStorage()
+      .savePreferences({ theme: mode })
+      .catch(() => {});
   }, []);
 
   const toggleTheme = useCallback(() => {
@@ -102,8 +121,9 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
       isDark: theme === 'dark',
       setTheme,
       toggleTheme,
+      syncThemeFromExternal,
     }),
-    [theme, setTheme, toggleTheme]
+    [theme, setTheme, toggleTheme, syncThemeFromExternal]
   );
 
   return (

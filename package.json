@@ -1,16 +1,20 @@
 {
   "name": "meowbacus",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "license": "AGPL-3.0-only",
   "type": "module",
-  "description": "MeowBacus (喵算盘) — Science-based feline daily feeding calculator, auto-feeder planner & growth tracker (WSAVA / NRC 2006 / FEDIAF · Local-First PWA)",
+  "description": "MeowBacus (喵算盘) — Science-based feline daily feeding calculator, auto-feeder planner & growth tracker (WSAVA / NRC 2006 / FEDIAF · Dual-Mode PWA + SQLite LAN Server)",
   "scripts": {
     "dev": "vite --host",
     "build": "tsc -b && vite build",
     "preview": "vite preview --host",
-    "test": "vitest run",
-    "test:watch": "vitest"
+    "server": "node server/index.mjs",
+    "start:lan": "npm run build && node server/index.mjs",
+    "test": "vitest run src",
+    "test:server": "node --test server/sqlite.test.mjs",
+    "test:all": "npm test && npm run test:server",
+    "test:watch": "vitest src"
   },
   "dependencies": {
     "dexie": "^4.0.11",

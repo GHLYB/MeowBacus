@@ -221,9 +221,10 @@ export function buildDefaultSeedPayload(): AppBackupPayload {
   ];
 
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     exportedAt: nowIso,
     appName: 'MeowBacus · 喵算盘',
+    preferences: { theme: 'dark' },
     cats,
     foods: [demoDryFood, demoWetFood],
     feedingPlans,

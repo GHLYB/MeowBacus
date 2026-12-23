@@ -1,0 +1,14 @@
+services:
+  meowbacus:
+    build: .
+    container_name: meowbacus
+    restart: unless-stopped
+    ports:
+      - "3080:3080"
+    environment:
+      - PORT=3080
+      - DATA_DIR=/app/data
+      - TZ=Asia/Shanghai
+    volumes:
+      # 持久化 SQLite 数据库 (meowbacus.sqlite) 与自动滚动备份 (backups/)
+      - ./data:/app/data

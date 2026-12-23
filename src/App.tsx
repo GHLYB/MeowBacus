@@ -6,6 +6,7 @@ import {
   LineChart,
   Moon,
   Package,
+  RefreshCw,
   Sun,
 } from 'lucide-react';
 import { AppProvider, useApp } from './context/AppContext';
@@ -32,7 +33,8 @@ const NAV_ITEMS: Array<{
 ];
 
 const AppShell: React.FC = () => {
-  const { loading, toastMessage } = useApp();
+  const { loading, syncing, storageMode, refreshFromStorage, toastMessage } =
+    useApp();
   const { isDark, toggleTheme } = useTheme();
   const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
   const [chartFocusCatId, setChartFocusCatId] = useState<string | undefined>(
@@ -48,9 +50,11 @@ const AppShell: React.FC = () => {
     setActiveTab('charts');
   };
 
+  const isSqliteServer = storageMode === 'sqlite_server';
+
   return (
     <div className="min-h-screen bg-[#FAF8F5] text-[#2C241E] transition-colors duration-200 dark:bg-[#141210] dark:text-[#F3EDE6]">
-      {/* 顶部导航栏（桌面端完整导航 + 移动端简洁顶栏） */}
+      {/* 顶部导航栏 */}
       <header className="sticky top-0 z-30 border-b border-[#EFECE6] bg-white/90 backdrop-blur-md transition-colors dark:border-[#2C2621] dark:bg-[#1B1815]/92">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2.5">
@@ -91,13 +95,33 @@ const AppShell: React.FC = () => {
             })}
           </nav>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <div className="hidden text-right text-[11px] text-[#9A8B7E] dark:text-[#8E8278] lg:block">
-              <div className="font-semibold text-emerald-700 dark:text-emerald-400">
-                ● 本地 IndexedDB 持久存储
-              </div>
+              {isSqliteServer ? (
+                <div className="font-semibold text-sky-600 dark:text-sky-400">
+                  ● SQLite 硬盘同步（局域网共享）
+                </div>
+              ) : (
+                <div className="font-semibold text-emerald-700 dark:text-emerald-400">
+                  ● 本地 IndexedDB 持久存储
+                </div>
+              )}
               <div>WSAVA / NRC 2006 双标准</div>
             </div>
+
+            {isSqliteServer && (
+              <button
+                type="button"
+                onClick={() => refreshFromStorage(false)}
+                disabled={syncing}
+                title="从家庭主机 SQLite 立即同步最新数据"
+                className="flex shrink-0 items-center justify-center rounded-xl border border-[#E5DDD3] bg-[#FAF7F2] p-2 text-[#52463D] transition hover:border-[#D97736] hover:text-[#D97736] disabled:opacity-50 dark:border-[#362F29] dark:bg-[#24201C] dark:text-[#E5DCD3]"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`}
+                />
+              </button>
+            )}
 
             {/* 深色 / 浅色模式一键切换按钮 */}
             <button
@@ -127,7 +151,7 @@ const AppShell: React.FC = () => {
       <main className="mx-auto max-w-7xl px-4 pt-5 pb-24 sm:px-6 md:pb-10">
         {loading ? (
           <div className="flex min-h-[50vh] items-center justify-center text-sm text-[#8C7B6E] dark:text-[#9E9287]">
-            正在加载本地 IndexedDB 猫咪数据...
+            正在探测存储引擎并加载猫咪数据...
           </div>
         ) : (
           <>
@@ -144,7 +168,7 @@ const AppShell: React.FC = () => {
         )}
       </main>
 
-      {/* 移动端底部 Tab 导航栏（适配 iOS / Android） */}
+      {/* 移动端底部 Tab 导航栏 */}
       <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-[#EFECE6] bg-white/95 backdrop-blur-md dark:border-[#2C2621] dark:bg-[#1B1815]/95 md:hidden">
         <div className="grid grid-cols-5 px-1 pt-1.5 pb-1">
           {NAV_ITEMS.map(({ key, shortLabel, icon: Icon }) => {

@@ -10,7 +10,7 @@
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-D97736.svg)](./LICENSE)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Vite PWA](https://img.shields.io/badge/PWA-Local--First-5A0FC8?logo=pwa&logoColor=white)](https://vite-pwa-org.netlify.app/)
+[![PWA + SQLite](https://img.shields.io/badge/Mode-PWA%20%2B%20SQLite%20LAN%20Sync-5A0FC8?logo=sqlite&logoColor=white)](#两种部署模式对比)
 [![Standards](https://img.shields.io/badge/Nutrition-WSAVA%20%26%20NRC%202006%20%2F%20FEDIAF-2E7D5B)](#科学计算方法)
 
 </div>
@@ -19,9 +19,11 @@
 
 ## ✨ 项目简介
 
-**MeowBacus（喵算盘）** 是一款面向单猫与多猫家庭的 **Local-First PWA（本地优先渐进式 Web 应用）**。它结合国际权威兽医营养学标准（**WSAVA / AAHA** 与 **NRC 2006 / FEDIAF** 双引擎），根据每只猫的出生日期（实时算龄）、绝育状态、体况评分与当前体重，结合猫粮代谢能（`kJ/100g` / `kcal/kg`），自动计算每日推荐喂食克重、智能换算自动喂食器份数与分餐排布，并绘制多维交互式成长图表。
+**MeowBacus（喵算盘）** 是一款面向单猫与多猫家庭的科学喂养管理工具，采用 **一套代码 · 双模式自适应架构**：
+- **便携单端模式（Static PWA）**：零服务器、纯浏览器本地 IndexedDB 离线存储，打开 GitHub Pages 网址即可在 iOS / Android / macOS / Windows 添加到主屏幕离线使用；
+- **家庭主机同步模式（SQLite 后端）**：基于 Node.js 22+ 原生内置 `node:sqlite`（零 C++ 编译依赖），支持 **Windows / macOS / Linux / NAS（Docker Compose）** 通用部署，数据持久化落盘至硬盘 `data/meowbacus.sqlite`（WAL 模式 + 自动滚动备份），同一 Wi-Fi 下全屋手机/iPad/电脑实时共享同步！
 
-所有数据**完全保存在本地浏览器 IndexedDB** 中，无需注册账号、不依赖任何后端服务器、零隐私泄露，支持 **Windows / macOS / iOS / Android** 跨端离线运行。
+核心算法结合国际权威兽医营养学标准（**WSAVA / AAHA** 与 **NRC 2006 / FEDIAF** 双引擎），根据每只猫的出生日期（实时算龄）、绝育状态、体况评分与当前体重，结合猫粮代谢能（`kJ/100g` / `kcal/kg`），自动计算每日推荐喂食克重、智能换算自动喂食器份数与分餐排布，并绘制多维交互式成长图表。
 
 ---
 
@@ -58,8 +60,10 @@
   - 自动监测相邻称重记录：周均减重 $> 1.5\%$ 触发温和提醒，$> 2.0\%$ 或目标热量低于 $0.8 \times \text{RER}$ 立即触发红色高危警告。
 - **实用猫粮代谢能工具**
   - 录入代谢能支持 `kJ/100g`、`kcal/kg`、`kcal/100g` 自由切换并自动换算；内置**包装成分表 ME 估算器**（改良阿特沃特法 & NRC 2006 猫专用公式）。
-- **本地持久化、零成本多端运行**
-  - 基于 **IndexedDB（Dexie.js）** 本地持久存储，刷新或断网不丢失；支持 **一键固定当前数据为本机默认快照**、**JSON 完整备份导入/导出**、**CSV 兽医体检报表导出** 及 **一键清空为空白账本**。
+- **双模式自适应存储 & 100% 全量无缝迁移**
+  - 前端启动时自动探测 `/api/health`：检测到 SQLite 后端自动进入**家庭主机局域网同步模式**，否则静默回落至**浏览器本地 IndexedDB 便携模式**。
+  - **JSON 完整备份（v2）100% 覆盖全部 6 大模块**：猫咪档案及特殊勾选项、猫粮代谢能库、喂食器与混喂方案、全部历史称重与推荐克重快照、成长里程碑事件、以及深浅界面主题偏好；便携版与 SQLite 主机版之间可随时无损互导。
+  - 支持 **一键固定当前数据为默认快照**、**从浏览器一键迁移已有数据至 SQLite 硬盘**、**CSV 兽医体检报表导出** 及 **一键清空为空白账本**。
 
 ---
 
@@ -86,39 +90,69 @@ $$\text{每日主粮克重 (g)} = \frac{\text{DER (kJ/天)} - E_{\text{零食/�
 
 ---
 
-## 🛠️ 快速开始
+## 🛠️ 两种部署模式对比 & 快速开始
 
-### 本地运行（需 Node.js 18+）
+| 对比维度 | 模式 A：便携单端模式（Static PWA） | 模式 B：家庭主机同步模式（SQLite + 局域网共享） |
+| :--- | :--- | :--- |
+| **适用人群** | 仅手机单端使用、零门槛试用、或直接打开在线网址的朋友 | 有电脑 / 树莓派 / NAS 的多猫家庭，追求硬盘固化与全家多设备同步 |
+| **数据存储位置** | 设备浏览器本地 IndexedDB（离线可用） | 主机硬盘 `data/meowbacus.sqlite`（WAL + 自动滚动备份，清浏览器不丢） |
+| **多设备同步** | 单机隔离（支持 JSON 100% 全量导出/导入迁移） | 同一 Wi-Fi 下手机 / iPad / 电脑打开局域网地址**实时共享同步** |
+| **跨平台支持** | Windows / macOS / iOS Safari / Android Chrome | Windows / macOS / Linux / 群晖 / 威联通 / 飞牛 / 极空间 / 绿联 / Unraid |
+
+---
+
+### 方式一：家庭主机完整部署（SQLite 硬盘存储 + 局域网手机同步）
+
+#### 1. 电脑 / 服务器直接运行（需 Node.js 22.5+，零 C++ 编译依赖）
 
 ```bash
 # 1. 克隆仓库
 git clone https://github.com/GHLYB/MeowBacus.git
 cd MeowBacus
 
-# 2. 安装依赖
+# 2. 安装构建依赖并构建前端
 npm install
-
-# 3. 启动本地开发服务器（同时支持同一 Wi-Fi 下手机扫码/输入局域网 IP 访问）
-npm run dev
-
-# 运行营养算法单元测试
-npm test
-
-# 构建静态 PWA 生产产物（输出至 dist/）
 npm run build
+
+# 3. 启动家庭主机 SQLite 服务（默认监听 0.0.0.0:3080）
+npm run server
 ```
 
-> **Windows 快捷方式**：直接双击根目录的 `启动喵算盘.bat` 即可自动检查依赖、启动服务并打开浏览器。
+* **Windows 快捷方式**：直接双击根目录的 **`启动家庭主机版.bat`**，自动构建并启动 SQLite 服务，控制台会打印本机地址与局域网手机访问地址（如 `http://192.168.x.x:3080`）。
+* **macOS / Linux 快捷方式**：运行 `bash start-server.sh`（支持 `PORT=3080 DATA_DIR=./data` 自定义）。
 
-### 免费一键部署到 GitHub Pages（分享给养猫朋友）
+#### 2. NAS / Docker Compose 一键部署（群晖 / 威联通 / 飞牛 / 极空间 / 绿联通用）
+
+```bash
+git clone https://github.com/GHLYB/MeowBacus.git
+cd MeowBacus
+docker compose up -d
+```
+
+* 默认映射端口 `3080:3080`，并将宿主机 `./data` 挂载至容器 `/app/data`，持久化保存 `meowbacus.sqlite` 与 `backups/` 自动滚动备份（镜像基于 `node:22-slim`，支持 `amd64` 与 `arm64` 全架构）。
+
+> **局域网安全提示**：家庭主机模式默认面向家庭可信局域网（LAN）免密共享，**请勿将 3080 端口无鉴权直接暴露至公网**；如需远程访问，建议通过 Tailscale / WireGuard 组网或反向代理配置访问认证。
+
+---
+
+### 方式二：便携在线 PWA（GitHub Pages 免费部署）
 
 本仓库已内置 `.github/workflows/deploy-pages.yml` 自动部署工作流：
 1. Fork 或推送本项目至你的 GitHub 仓库（分支名 `main`）；
 2. 在仓库进入 **Settings → Pages → Source**，选择 **GitHub Actions**；
-3. 推送代码后自动完成单元测试、构建并发布上线！朋友们打开网址后：
+3. 推送代码后自动完成前后端测试、构建并发布上线！打开网址后：
    - **iOS (Safari)**：点击底部「分享 → 添加到主屏幕」
    - **Android (Chrome)**：点击菜单「安装应用 / 添加到主屏幕」
    - **Windows / macOS (Chrome / Edge)**：点击地址栏右侧「安装应用」图标
+
+### 本地开发与测试命令
+
+```bash
+npm run dev          # 前端热更新开发（自动代理 /api 至 3080）
+npm test             # 运行营养算法单元测试 (Vitest)
+npm run test:server  # 运行 SQLite 后端与 API 集成测试
+npm run test:all     # 运行全部前后端测试
+```
 
 ---
 
@@ -130,20 +164,30 @@ meowbacus/
 │   └── deploy-pages.yml       # GitHub Pages 自动测试与静态部署工作流
 ├── docs/screenshots/          # README 展示截图
 ├── public/cat-icon.svg        # PWA 应用图标
+├── server/                    # 家庭主机后端（零第三方编译依赖）
+│   ├── sqliteStore.mjs        # Node 22+ 原生 node:sqlite (WAL + 自动滚动备份)
+│   ├── index.mjs              # 轻量 HTTP API + 静态前端一体化托管服务
+│   └── sqlite.test.mjs        # SQLite 持久化与 API 集成测试
 ├── src/
 │   ├── core/nutrition/        # 纯函数兽医营养计算引擎（含完整 Vitest 单测）
 │   │   ├── age.ts             # 精准年龄计算
 │   │   ├── units.ts           # 能量单位换算 & 营养保证值 ME 估算器
 │   │   ├── engine.ts          # WSAVA / FEDIAF / 喂食器排餐 / 防脂肪肝监测
 │   │   └── engine.test.ts     # 单元测试
-│   ├── storage/               # Local-First 数据层（抽象 StorageAdapter）
-│   │   ├── db.ts              # IndexedDB (Dexie.js) + 本机默认快照持久化
+│   ├── storage/               # 双模式自适应数据层（统一 StorageAdapter 接口）
+│   │   ├── db.ts              # IndexedDB (Dexie.js) 便携模式存储
+│   │   ├── serverStorage.ts   # SQLite 家庭主机 HTTP 存储客户端
+│   │   ├── runtime.ts         # /api/health 自动探测与引擎切换
 │   │   └── seed.ts            # 通用演示数据 & CSV 报表生成器
 │   ├── context/               # ThemeContext（深浅主题）& AppContext（全局状态）
 │   ├── components/            # 模态框（档案/喂养方案/批量称重/BCS图解）与 EChartBox
 │   └── pages/                 # 驾驶舱、成长图表中心、猫咪档案、猫粮库、数据与标准
+├── Dockerfile                 # 多阶段容器镜像（支持 amd64 / arm64 NAS）
+├── docker-compose.yml         # NAS / Docker 一键编排文件
 ├── LICENSE                    # GNU AGPLv3 开源许可证
-└── 启动喵算盘.bat              # Windows 一键启动脚本
+├── 启动家庭主机版.bat          # Windows 一键启动 SQLite 局域网同步版
+├── start-server.sh            # macOS / Linux 一键启动 SQLite 局域网同步版
+└── 启动喵算盘.bat              # Windows 便携开发启动脚本
 ```
 
 ---

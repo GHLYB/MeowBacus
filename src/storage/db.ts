@@ -1,6 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie';
 import type {
   AppBackupPayload,
+  AppPreferences,
   CatEvent,
   CatProfile,
   FeedingPlan,
@@ -9,6 +10,7 @@ import type {
 } from '../types/models';
 
 const LOCAL_DEFAULT_LS_KEY = 'cat_feeder_local_default_v1';
+const THEME_LS_KEY = 'cat_feeder_theme';
 
 export interface AppMetaEntry {
   key: string;
@@ -43,20 +45,26 @@ export interface LocalDefaultInfo {
   savedAt: string;
 }
 
+export interface LoadedAppState {
+  cats: CatProfile[];
+  foods: FoodItem[];
+  feedingPlans: FeedingPlan[];
+  weightRecords: WeightRecord[];
+  catEvents: CatEvent[];
+  preferences: AppPreferences;
+}
+
 /**
- * 存储抽象接口 —— 当前默认实现为本地 IndexedDB (Dexie)，
- * 未来可扩展为云同步 / WebDAV / Capacitor SQLite / Tauri 文件存储而无需改动 UI。
+ * 存储抽象接口 —— 统一支持：
+ * 1. 本地浏览器 IndexedDB（便携离线 PWA 模式）
+ * 2. 家庭主机 Node.js + node:sqlite 后端（Windows / macOS / Linux / NAS 局域网同步模式）
  */
 export interface StorageAdapter {
-  loadAll(): Promise<{
-    cats: CatProfile[];
-    foods: FoodItem[];
-    feedingPlans: FeedingPlan[];
-    weightRecords: WeightRecord[];
-    catEvents: CatEvent[];
-  }>;
+  loadAll(): Promise<LoadedAppState>;
   isInitialized(): Promise<boolean>;
   markInitialized(): Promise<void>;
+  getPreferences(): Promise<AppPreferences>;
+  savePreferences(prefs: Partial<AppPreferences>): Promise<void>;
   saveCat(cat: CatProfile): Promise<void>;
   deleteCat(catId: string): Promise<void>;
   saveFood(food: FoodItem): Promise<void>;
@@ -74,15 +82,24 @@ export interface StorageAdapter {
   clearLocalDefaultSnapshot(): Promise<void>;
 }
 
+function readLocalThemeFallback(): 'dark' | 'light' {
+  try {
+    return localStorage.getItem(THEME_LS_KEY) === 'light' ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
+}
+
 export const indexedDbStorage: StorageAdapter = {
   async loadAll() {
-    const [cats, foods, feedingPlans, weightRecords, catEvents] =
+    const [cats, foods, feedingPlans, weightRecords, catEvents, themeEntry] =
       await Promise.all([
         db.cats.toArray(),
         db.foods.toArray(),
         db.feedingPlans.toArray(),
         db.weightRecords.toArray(),
         db.catEvents.toArray(),
+        db.appMeta.get('theme'),
       ]);
 
     cats.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
@@ -90,7 +107,19 @@ export const indexedDbStorage: StorageAdapter = {
     weightRecords.sort((a, b) => a.recordedDate.localeCompare(b.recordedDate));
     catEvents.sort((a, b) => a.eventDate.localeCompare(b.eventDate));
 
-    return { cats, foods, feedingPlans, weightRecords, catEvents };
+    const theme =
+      themeEntry?.value === 'light' || themeEntry?.value === 'dark'
+        ? themeEntry.value
+        : readLocalThemeFallback();
+
+    return {
+      cats,
+      foods,
+      feedingPlans,
+      weightRecords,
+      catEvents,
+      preferences: { theme },
+    };
   },
 
   async isInitialized() {
@@ -100,6 +129,25 @@ export const indexedDbStorage: StorageAdapter = {
 
   async markInitialized() {
     await db.appMeta.put({ key: 'initialized', value: 'true' });
+  },
+
+  async getPreferences(): Promise<AppPreferences> {
+    const entry = await db.appMeta.get('theme');
+    if (entry?.value === 'light' || entry?.value === 'dark') {
+      return { theme: entry.value };
+    }
+    return { theme: readLocalThemeFallback() };
+  },
+
+  async savePreferences(prefs: Partial<AppPreferences>) {
+    if (prefs.theme === 'dark' || prefs.theme === 'light') {
+      await db.appMeta.put({ key: 'theme', value: prefs.theme });
+      try {
+        localStorage.setItem(THEME_LS_KEY, prefs.theme);
+      } catch {
+        // ignore
+      }
+    }
   },
 
   async saveCat(cat) {
@@ -150,10 +198,15 @@ export const indexedDbStorage: StorageAdapter = {
   async exportBackup(): Promise<AppBackupPayload> {
     const all = await this.loadAll();
     return {
-      schemaVersion: 1,
+      schemaVersion: 2,
       exportedAt: new Date().toISOString(),
-      appName: '喵算盘 · 猫咪科学喂食量计算器',
-      ...all,
+      appName: 'MeowBacus · 喵算盘',
+      preferences: all.preferences,
+      cats: all.cats,
+      foods: all.foods,
+      feedingPlans: all.feedingPlans,
+      weightRecords: all.weightRecords,
+      catEvents: all.catEvents,
     };
   },
 
@@ -194,6 +247,21 @@ export const indexedDbStorage: StorageAdapter = {
         if (payload.catEvents?.length)
           await db.catEvents.bulkPut(payload.catEvents);
 
+        if (
+          payload.preferences?.theme === 'dark' ||
+          payload.preferences?.theme === 'light'
+        ) {
+          await db.appMeta.put({
+            key: 'theme',
+            value: payload.preferences.theme,
+          });
+          try {
+            localStorage.setItem(THEME_LS_KEY, payload.preferences.theme);
+          } catch {
+            // ignore
+          }
+        }
+
         await db.appMeta.put({ key: 'initialized', value: 'true' });
       }
     );
@@ -233,7 +301,6 @@ export const indexedDbStorage: StorageAdapter = {
       { key: 'localDefaultSavedAt', value: savedAt },
     ]);
 
-    // 双重备份到 localStorage，防止 IndexedDB 意外清理时丢失本机默认快照
     try {
       localStorage.setItem(LOCAL_DEFAULT_LS_KEY, serialized);
     } catch {

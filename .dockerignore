@@ -1,0 +1,11 @@
+node_modules/
+dist/
+data/
+Share/
+.git/
+*.sqlite*
+*.tsbuildinfo
+cat-feeder-backup-*.json
+cat-weight-feeding-report-*.csv
+.DS_Store
+Thumbs.db

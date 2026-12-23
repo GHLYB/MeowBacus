@@ -4,23 +4,32 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { calculateDailyFeeding } from '../core/nutrition/engine';
 import { getTodayISO } from '../core/nutrition/age';
 import { indexedDbStorage } from '../storage/db';
+import { detectAndSelectStorage, getActiveStorage } from '../storage/runtime';
 import { buildDefaultSeedPayload } from '../storage/seed';
+import { useTheme } from './ThemeContext';
 import type {
   AppBackupPayload,
   CatEvent,
   CatProfile,
   FeedingPlan,
   FoodItem,
+  ServerHealthInfo,
+  StorageMode,
   WeightRecord,
 } from '../types/models';
 
 export interface AppContextValue {
   loading: boolean;
+  syncing: boolean;
+  storageMode: StorageMode;
+  serverHealth: ServerHealthInfo | null;
+  browserLegacyCatCount: number;
   cats: CatProfile[];
   foods: FoodItem[];
   feedingPlans: FeedingPlan[];
@@ -29,6 +38,8 @@ export interface AppContextValue {
   localDefaultSavedAt: string | null;
   toastMessage: string | null;
   showToast: (msg: string) => void;
+  refreshFromStorage: (silent?: boolean) => Promise<void>;
+  migrateBrowserDataToServer: () => Promise<void>;
   getPlanForCat: (catId: string) => FeedingPlan | undefined;
   getRecordsForCat: (catId: string) => WeightRecord[];
   getLatestWeightForCat: (catId: string) => WeightRecord | undefined;
@@ -70,7 +81,17 @@ export function createId(prefix: string): string {
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
+  const { syncThemeFromExternal } = useTheme();
+
   const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
+  const [storageMode, setStorageMode] =
+    useState<StorageMode>('indexeddb_local');
+  const [serverHealth, setServerHealth] = useState<ServerHealthInfo | null>(
+    null
+  );
+  const [browserLegacyCatCount, setBrowserLegacyCatCount] = useState(0);
+
   const [cats, setCats] = useState<CatProfile[]>([]);
   const [foods, setFoods] = useState<FoodItem[]>([]);
   const [feedingPlans, setFeedingPlans] = useState<FeedingPlan[]>([]);
@@ -80,6 +101,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     null
   );
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const lastSyncRef = useRef<number>(0);
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -91,10 +113,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     return () => clearTimeout(t);
   }, [toastMessage]);
 
-  const reloadFromDb = useCallback(async () => {
+  const reloadFromActiveStorage = useCallback(async () => {
+    const storage = getActiveStorage();
     const [data, pinned] = await Promise.all([
-      indexedDbStorage.loadAll(),
-      indexedDbStorage.getLocalDefaultSnapshot(),
+      storage.loadAll(),
+      storage.getLocalDefaultSnapshot(),
     ]);
     setCats(data.cats);
     setFoods(data.foods);
@@ -102,27 +125,71 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     setWeightRecords(data.weightRecords);
     setCatEvents(data.catEvents);
     setLocalDefaultSavedAt(pinned?.savedAt ?? null);
+    lastSyncRef.current = Date.now();
+    return data;
   }, []);
 
+  const refreshFromStorage = useCallback(
+    async (silent = false) => {
+      setSyncing(true);
+      try {
+        const data = await reloadFromActiveStorage();
+        if (data.preferences?.theme) {
+          syncThemeFromExternal(data.preferences.theme);
+        }
+        if (!silent) {
+          showToast('已从 SQLite 主机同步最新数据');
+        }
+      } catch (err) {
+        if (!silent) {
+          showToast(
+            `同步失败：${err instanceof Error ? err.message : '网络异常'}`
+          );
+        }
+      } finally {
+        setSyncing(false);
+      }
+    },
+    [reloadFromActiveStorage, syncThemeFromExternal, showToast]
+  );
+
+  // 初始化探测运行模式并加载数据
   useEffect(() => {
     let mounted = true;
     (async () => {
       try {
-        const initialized = await indexedDbStorage.isInitialized();
-        const pinned = await indexedDbStorage.getLocalDefaultSnapshot();
+        const { storage, mode, health } = await detectAndSelectStorage();
+        if (!mounted) return;
+        setStorageMode(mode);
+        setServerHealth(health);
+
+        const initialized = await storage.isInitialized();
+        const pinned = await storage.getLocalDefaultSnapshot();
 
         if (!initialized) {
-          // 优先恢复用户固定过的本机默认快照，否则使用出厂默认配置
           const seed = pinned ? pinned.payload : buildDefaultSeedPayload();
-          await indexedDbStorage.importBackup(seed);
+          await storage.importBackup(seed);
           if (pinned) {
-            await indexedDbStorage.saveLocalDefaultSnapshot(pinned.payload);
+            await storage.saveLocalDefaultSnapshot(pinned.payload);
           }
         }
+
         const [data, latestPinned] = await Promise.all([
-          indexedDbStorage.loadAll(),
-          indexedDbStorage.getLocalDefaultSnapshot(),
+          storage.loadAll(),
+          storage.getLocalDefaultSnapshot(),
         ]);
+
+        // 在 SQLite 家庭主机模式下，顺便检查本机浏览器 IndexedDB 是否存在旧数据以便一键迁移
+        let legacyCount = 0;
+        if (mode === 'sqlite_server') {
+          try {
+            const localState = await indexedDbStorage.loadAll();
+            legacyCount = localState.cats.length;
+          } catch {
+            legacyCount = 0;
+          }
+        }
+
         if (mounted) {
           setCats(data.cats);
           setFoods(data.foods);
@@ -130,9 +197,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
           setWeightRecords(data.weightRecords);
           setCatEvents(data.catEvents);
           setLocalDefaultSavedAt(latestPinned?.savedAt ?? null);
+          setBrowserLegacyCatCount(legacyCount);
+          lastSyncRef.current = Date.now();
         }
       } catch (err) {
-        console.error('Failed to load IndexedDB:', err);
+        console.error('Failed to initialize storage:', err);
       } finally {
         if (mounted) setLoading(false);
       }
@@ -141,6 +210,42 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       mounted = false;
     };
   }, []);
+
+  // 家庭主机模式下：切回标签页自动静默拉取最新 SQLite 状态（实现手机录入→电脑即刻同步）
+  useEffect(() => {
+    if (storageMode !== 'sqlite_server') return;
+
+    const triggerSync = () => {
+      if (document.visibilityState === 'hidden') return;
+      if (Date.now() - lastSyncRef.current < 2000) return;
+      refreshFromStorage(true).catch(() => {});
+    };
+
+    window.addEventListener('focus', triggerSync);
+    document.addEventListener('visibilitychange', triggerSync);
+    return () => {
+      window.removeEventListener('focus', triggerSync);
+      document.removeEventListener('visibilitychange', triggerSync);
+    };
+  }, [storageMode, refreshFromStorage]);
+
+  const migrateBrowserDataToServer = useCallback(async () => {
+    if (storageMode !== 'sqlite_server') return;
+    const localBackup = await indexedDbStorage.exportBackup();
+    if (!localBackup.cats.length && !localBackup.foods.length) {
+      showToast('当前浏览器中没有可迁移的数据');
+      return;
+    }
+    const storage = getActiveStorage();
+    await storage.importBackup(localBackup);
+    await reloadFromActiveStorage();
+    if (localBackup.preferences?.theme) {
+      syncThemeFromExternal(localBackup.preferences.theme);
+    }
+    showToast(
+      `已将本机浏览器中的 ${localBackup.cats.length} 只猫及全部记录写入 SQLite 硬盘！`
+    );
+  }, [storageMode, reloadFromActiveStorage, syncThemeFromExternal, showToast]);
 
   const getPlanForCat = useCallback(
     (catId: string) => feedingPlans.find((p) => p.catId === catId),
@@ -173,13 +278,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const saveCat = useCallback(
     async (cat: CatProfile, initialWeightKg?: number) => {
+      const storage = getActiveStorage();
       const nowIso = new Date().toISOString();
       const updatedCat: CatProfile = {
         ...cat,
         updatedAt: nowIso,
         createdAt: cat.createdAt || nowIso,
       };
-      await indexedDbStorage.saveCat(updatedCat);
+      await storage.saveCat(updatedCat);
 
       const existingPlan = feedingPlans.find((p) => p.catId === updatedCat.id);
       let activePlan = existingPlan;
@@ -200,7 +306,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
           mealsPerDay: 3,
           updatedAt: nowIso,
         };
-        await indexedDbStorage.saveFeedingPlan(activePlan);
+        await storage.saveFeedingPlan(activePlan);
       }
 
       if (
@@ -218,7 +324,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
           plan: activePlan,
           dateISO: today,
         });
-        await indexedDbStorage.saveWeightRecord({
+        await storage.saveWeightRecord({
           id: createId('rec'),
           catId: updatedCat.id,
           recordedDate: today,
@@ -241,19 +347,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         });
       }
 
-      await reloadFromDb();
+      await reloadFromActiveStorage();
       showToast(`已保存猫咪档案：${updatedCat.name}`);
     },
-    [feedingPlans, foods, weightRecords, reloadFromDb, showToast]
+    [feedingPlans, foods, weightRecords, reloadFromActiveStorage, showToast]
   );
 
   const deleteCat = useCallback(
     async (catId: string) => {
-      await indexedDbStorage.deleteCat(catId);
-      await reloadFromDb();
+      await getActiveStorage().deleteCat(catId);
+      await reloadFromActiveStorage();
       showToast('已删除猫咪档案及相关记录');
     },
-    [reloadFromDb, showToast]
+    [reloadFromActiveStorage, showToast]
   );
 
   const saveFood = useCallback(
@@ -264,32 +370,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         updatedAt: nowIso,
         createdAt: food.createdAt || nowIso,
       };
-      await indexedDbStorage.saveFood(updated);
-      await reloadFromDb();
+      await getActiveStorage().saveFood(updated);
+      await reloadFromActiveStorage();
       showToast(`已保存猫粮：${updated.name}`);
     },
-    [reloadFromDb, showToast]
+    [reloadFromActiveStorage, showToast]
   );
 
   const deleteFood = useCallback(
     async (foodId: string) => {
-      await indexedDbStorage.deleteFood(foodId);
-      await reloadFromDb();
+      await getActiveStorage().deleteFood(foodId);
+      await reloadFromActiveStorage();
       showToast('已移除该款食物');
     },
-    [reloadFromDb, showToast]
+    [reloadFromActiveStorage, showToast]
   );
 
   const saveFeedingPlan = useCallback(
     async (plan: FeedingPlan) => {
-      await indexedDbStorage.saveFeedingPlan({
+      await getActiveStorage().saveFeedingPlan({
         ...plan,
         updatedAt: new Date().toISOString(),
       });
-      await reloadFromDb();
+      await reloadFromActiveStorage();
       showToast('已更新喂养与喂食器方案');
     },
-    [reloadFromDb, showToast]
+    [reloadFromActiveStorage, showToast]
   );
 
   const addOrUpdateWeightRecord = useCallback(
@@ -375,99 +481,120 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         createdAt: sameDayExisting?.createdAt ?? new Date().toISOString(),
       };
 
-      await indexedDbStorage.saveWeightRecord(record);
+      const storage = getActiveStorage();
+      await storage.saveWeightRecord(record);
 
       if (params.bcsScore !== undefined && params.bcsScore !== cat.bcsScore) {
-        await indexedDbStorage.saveCat({
+        await storage.saveCat({
           ...cat,
           bcsScore: params.bcsScore,
           updatedAt: new Date().toISOString(),
         });
       }
 
-      await reloadFromDb();
+      await reloadFromActiveStorage();
     },
-    [cats, feedingPlans, foods, weightRecords, reloadFromDb, showToast]
+    [cats, feedingPlans, foods, weightRecords, reloadFromActiveStorage, showToast]
   );
 
   const deleteWeightRecord = useCallback(
     async (recordId: string) => {
-      await indexedDbStorage.deleteWeightRecord(recordId);
-      await reloadFromDb();
+      await getActiveStorage().deleteWeightRecord(recordId);
+      await reloadFromActiveStorage();
       showToast('已删除该条称重记录');
     },
-    [reloadFromDb, showToast]
+    [reloadFromActiveStorage, showToast]
   );
 
   const saveCatEvent = useCallback(
     async (event: CatEvent) => {
-      await indexedDbStorage.saveCatEvent(event);
-      await reloadFromDb();
+      await getActiveStorage().saveCatEvent(event);
+      await reloadFromActiveStorage();
       showToast(`已记录成长事件：${event.title}`);
     },
-    [reloadFromDb, showToast]
+    [reloadFromActiveStorage, showToast]
   );
 
   const deleteCatEvent = useCallback(
     async (eventId: string) => {
-      await indexedDbStorage.deleteCatEvent(eventId);
-      await reloadFromDb();
+      await getActiveStorage().deleteCatEvent(eventId);
+      await reloadFromActiveStorage();
       showToast('已删除事件标记');
     },
-    [reloadFromDb, showToast]
+    [reloadFromActiveStorage, showToast]
   );
 
   const exportBackup = useCallback(async () => {
-    return indexedDbStorage.exportBackup();
+    return getActiveStorage().exportBackup();
   }, []);
 
   const importBackup = useCallback(
     async (payload: AppBackupPayload) => {
-      await indexedDbStorage.importBackup(payload);
-      await reloadFromDb();
-      showToast('备份数据已成功导入并持久保存到本地！');
+      await getActiveStorage().importBackup(payload);
+      await reloadFromActiveStorage();
+      if (
+        payload.preferences?.theme === 'dark' ||
+        payload.preferences?.theme === 'light'
+      ) {
+        syncThemeFromExternal(payload.preferences.theme);
+      }
+      showToast(
+        storageMode === 'sqlite_server'
+          ? '全量备份已导入并写入 SQLite 硬盘数据库！'
+          : '全量备份已导入并持久保存到本地！'
+      );
     },
-    [reloadFromDb, showToast]
+    [reloadFromActiveStorage, syncThemeFromExternal, storageMode, showToast]
   );
 
   const pinCurrentAsLocalDefault = useCallback(async () => {
-    const snapshot = await indexedDbStorage.exportBackup();
-    await indexedDbStorage.saveLocalDefaultSnapshot(snapshot);
-    await reloadFromDb();
-    showToast('已将当前全部猫咪、猫粮与方案固定为本机默认配置！');
-  }, [reloadFromDb, showToast]);
+    const storage = getActiveStorage();
+    const snapshot = await storage.exportBackup();
+    await storage.saveLocalDefaultSnapshot(snapshot);
+    await reloadFromActiveStorage();
+    showToast('已将当前全部档案、猫粮、方案与主题固定为默认快照！');
+  }, [reloadFromActiveStorage, showToast]);
 
   const resetToDefaultSeed = useCallback(async () => {
-    const pinned = await indexedDbStorage.getLocalDefaultSnapshot();
+    const storage = getActiveStorage();
+    const pinned = await storage.getLocalDefaultSnapshot();
     if (pinned) {
-      await indexedDbStorage.importBackup(pinned.payload);
-      await reloadFromDb();
-      showToast('已恢复为你固定的本机默认配置');
+      await storage.importBackup(pinned.payload);
+      await reloadFromActiveStorage();
+      if (pinned.payload.preferences?.theme) {
+        syncThemeFromExternal(pinned.payload.preferences.theme);
+      }
+      showToast('已恢复为你固定的默认快照配置');
       return;
     }
     const seed = buildDefaultSeedPayload();
-    await indexedDbStorage.importBackup(seed);
-    await reloadFromDb();
-    showToast('已恢复为默认演示数据');
-  }, [reloadFromDb, showToast]);
+    await storage.importBackup(seed);
+    await reloadFromActiveStorage();
+    showToast('已恢复为出厂默认配置');
+  }, [reloadFromActiveStorage, syncThemeFromExternal, showToast]);
 
   const resetToFactorySeed = useCallback(async () => {
-    await indexedDbStorage.clearLocalDefaultSnapshot();
+    const storage = getActiveStorage();
+    await storage.clearLocalDefaultSnapshot();
     const seed = buildDefaultSeedPayload();
-    await indexedDbStorage.importBackup(seed);
-    await reloadFromDb();
+    await storage.importBackup(seed);
+    await reloadFromActiveStorage();
     showToast('已清除自定义默认并恢复为初始出厂配置');
-  }, [reloadFromDb, showToast]);
+  }, [reloadFromActiveStorage, showToast]);
 
   const clearAllToEmpty = useCallback(async () => {
-    await indexedDbStorage.clearAllData();
-    await reloadFromDb();
+    await getActiveStorage().clearAllData();
+    await reloadFromActiveStorage();
     showToast('已清空数据，可作为全新空白账本使用');
-  }, [reloadFromDb, showToast]);
+  }, [reloadFromActiveStorage, showToast]);
 
   const value = useMemo<AppContextValue>(
     () => ({
       loading,
+      syncing,
+      storageMode,
+      serverHealth,
+      browserLegacyCatCount,
       cats,
       foods,
       feedingPlans,
@@ -476,6 +603,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       localDefaultSavedAt,
       toastMessage,
       showToast,
+      refreshFromStorage,
+      migrateBrowserDataToServer,
       getPlanForCat,
       getRecordsForCat,
       getLatestWeightForCat,
@@ -498,6 +627,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
     }),
     [
       loading,
+      syncing,
+      storageMode,
+      serverHealth,
+      browserLegacyCatCount,
       cats,
       foods,
       feedingPlans,
@@ -506,6 +639,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       localDefaultSavedAt,
       toastMessage,
       showToast,
+      refreshFromStorage,
+      migrateBrowserDataToServer,
       getPlanForCat,
       getRecordsForCat,
       getLatestWeightForCat,
