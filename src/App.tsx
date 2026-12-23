@@ -103,7 +103,7 @@ const AppShell: React.FC = () => {
                 </div>
               ) : (
                 <div className="font-semibold text-emerald-700 dark:text-emerald-400">
-                  ● 本地 IndexedDB 持久存储
+                  ● 便携模式 · 浏览器本地存储
                 </div>
               )}
               <div>WSAVA / NRC 2006 双标准</div>
