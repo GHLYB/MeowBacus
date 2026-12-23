@@ -2,6 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { SqliteCatStore } from './sqliteStore.mjs';
 
@@ -301,6 +302,26 @@ export function createMeowBacusServer(options = {}) {
   };
 }
 
+function openBrowserUrl(url) {
+  try {
+    let child;
+    if (process.platform === 'win32') {
+      child = spawn('cmd.exe', ['/c', 'start', '', url], {
+        detached: true,
+        stdio: 'ignore',
+        windowsHide: true,
+      });
+    } else if (process.platform === 'darwin') {
+      child = spawn('open', [url], { detached: true, stdio: 'ignore' });
+    } else {
+      child = spawn('xdg-open', [url], { detached: true, stdio: 'ignore' });
+    }
+    child.unref();
+  } catch {
+    // 忽略无桌面环境下的打开失败
+  }
+}
+
 // 直接运行时启动服务
 const isDirectRun =
   process.argv[1] && path.resolve(process.argv[1]) === __filename;
@@ -312,20 +333,21 @@ if (isDirectRun) {
 
   server.listen(port, host, () => {
     const lanIps = getLanIpv4Addresses();
-    console.log('');
-    console.log('============================================================');
-    console.log('  MeowBacus · 喵算盘 家庭主机版（SQLite 局域网实时同步）');
-    console.log('============================================================');
-    console.log(`  SQLite 数据库 : ${store.dbPath}`);
-    console.log(`  本机访问地址  : http://localhost:${port}`);
-    if (lanIps.length > 0) {
-      for (const ip of lanIps) {
-        console.log(`  局域网手机访问: http://${ip}:${port}`);
-      }
+    const bannerLines = [
+      '============================================================',
+      '  MeowBacus - 喵算盘 家庭主机版 (SQLite 局域网实时同步)',
+      '============================================================',
+      `  SQLite 数据库 : ${store.dbPath}`,
+      `  本机访问地址  : http://localhost:${port}`,
+      ...lanIps.map((ip) => `  局域网手机访问: http://${ip}:${port}`),
+      '  安全提示      : 仅建议在家庭局域网内使用，请勿无鉴权暴露公网',
+      '============================================================',
+    ];
+    process.stdout.write(`\n${bannerLines.join('\n')}\n\n`);
+
+    if (process.env.MEOWBACUS_OPEN_BROWSER === '1') {
+      openBrowserUrl(`http://localhost:${port}`);
     }
-    console.log('  安全提示      : 仅建议在家庭局域网内使用，请勿无鉴权暴露公网');
-    console.log('============================================================');
-    console.log('');
   });
 
   const shutdown = async () => {

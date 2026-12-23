@@ -1,6 +1,8 @@
 @echo off
-chcp 65001 >nul
 setlocal EnableExtensions
+set "ORIG_CP="
+for /f "tokens=2 delims=:" %%a in ('chcp') do for /f "tokens=1" %%b in ("%%a") do set "ORIG_CP=%%b"
+chcp 65001 >nul
 title MeowBacus - 喵算盘 SQLite 家庭主机版
 
 cd /d "%~dp0"
@@ -14,8 +16,8 @@ if errorlevel 1 goto :no_node
 
 if "%PORT%"=="" set "PORT=3080"
 
-rem 检测服务是否已在运行，避免重复双击报错
-powershell -NoProfile -Command "try { $r = Invoke-WebRequest -Uri 'http://127.0.0.1:%PORT%/api/health' -UseBasicParsing -TimeoutSec 1; if ($r.StatusCode -eq 200) { exit 0 } else { exit 1 } } catch { exit 1 }" >nul 2>nul
+rem 使用 Node 原生 fetch 快速检测服务是否已在运行，避免重复双击报错且不引入 PowerShell 控制台冲突
+node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 3080) + '/api/health', { signal: AbortSignal.timeout(1000) }).then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))" >nul 2>nul
 if not errorlevel 1 goto :already_running
 
 if not exist "node_modules" goto :install_deps
@@ -24,11 +26,14 @@ if not exist "dist\index.html" goto :build_dist
 :launch_server
 
 echo [MeowBacus] 正在启动 SQLite 家庭主机服务（端口 %PORT%），请勿关闭此窗口...
-if /i "%MEOWBACUS_NO_BROWSER%"=="1" goto :run_node
-start "" /b powershell -NoProfile -WindowStyle Hidden -Command "for($i=0;$i -lt 30;$i++){try{$r=Invoke-WebRequest -Uri 'http://127.0.0.1:%PORT%/api/health' -UseBasicParsing -TimeoutSec 1;if($r.StatusCode -eq 200){Start-Process 'http://localhost:%PORT%';break}}catch{};Start-Sleep -Milliseconds 500}"
-
-:run_node
+if /i not "%MEOWBACUS_NO_BROWSER%"=="1" set "MEOWBACUS_OPEN_BROWSER=1"
+rem 还原中文/东亚控制台原生代码页，避免旧版 conhost 在 65001 下出现 Node 中文重影和行首截断
+if "%ORIG_CP%"=="936" chcp 936 >nul
+if "%ORIG_CP%"=="950" chcp 950 >nul
+if "%ORIG_CP%"=="932" chcp 932 >nul
+if "%ORIG_CP%"=="949" chcp 949 >nul
 node server/index.mjs
+chcp 65001 >nul
 echo.
 echo [MeowBacus] 服务已停止。
 pause
