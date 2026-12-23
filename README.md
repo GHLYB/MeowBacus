@@ -120,7 +120,7 @@ npm run build
 npm run server
 ```
 
-* **Windows 快捷方式**：直接双击根目录的 **`启动家庭主机版.bat`**，自动构建并启动 SQLite 服务，控制台会打印本机地址与局域网手机访问地址（如 `http://192.168.x.x:3080`）。
+* **Windows 快捷方式**：直接双击根目录唯一启动器 **`启动喵算盘.bat`**，自动检测 Node 环境、按需构建并启动 SQLite 服务，待端口就绪后自动打开浏览器，并在控制台打印局域网手机访问地址（如 `http://192.168.x.x:3080`）。
 * **macOS / Linux 快捷方式**：运行 `bash start-server.sh`（支持 `PORT=3080 DATA_DIR=./data` 自定义）。
 
 #### 2. NAS / Docker Compose 一键部署（群晖 / 威联通 / 飞牛 / 极空间 / 绿联通用）
@@ -187,9 +187,8 @@ meowbacus/
 ├── Dockerfile                 # 多阶段容器镜像（支持 amd64 / arm64 NAS）
 ├── docker-compose.yml         # NAS / Docker 一键编排文件
 ├── LICENSE                    # GNU AGPLv3 开源许可证
-├── 启动家庭主机版.bat          # Windows 一键启动 SQLite 局域网同步版
-├── start-server.sh            # macOS / Linux 一键启动 SQLite 局域网同步版
-└── 启动喵算盘.bat              # Windows 便携开发启动脚本
+├── 启动喵算盘.bat              # Windows 一键启动器（SQLite 家庭主机局域网同步）
+└── start-server.sh            # macOS / Linux 一键启动脚本（SQLite 家庭主机）
 ```
 
 ---
