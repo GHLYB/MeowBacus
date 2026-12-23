@@ -6,17 +6,22 @@ import {
   Copy,
   Database,
   Download,
+  ExternalLink,
   FileSpreadsheet,
   HardDrive,
+  Heart,
+  MessageSquarePlus,
   Moon,
   Pin,
   RotateCcw,
   Server,
   Smartphone,
+  Star,
   Sun,
   Trash2,
   Upload,
 } from 'lucide-react';
+import { PROJECT_INFO } from '../config/project';
 import { useApp } from '../context/AppContext';
 import { useTheme } from '../context/ThemeContext';
 import { buildCsvReport } from '../storage/seed';
@@ -435,6 +440,53 @@ export const SettingsPage: React.FC = () => {
               运行内置 <code>node:sqlite</code> 服务或 Docker Compose，数据固化存储至硬盘 <code>data/meowbacus.sqlite</code>（含自动滚动备份），同 Wi-Fi 下手机与电脑实时同步共享。
             </p>
           </div>
+        </div>
+      </div>
+
+      {/* 开源项目与支持作者卡片 */}
+      <div className="rounded-2xl border border-[#EFECE6] bg-white p-5 shadow-xs dark:border-[#2E2924] dark:bg-[#1E1B18]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-sm font-bold text-[#2C241E] dark:text-[#F3EDE6]">
+            <Heart className="h-4 w-4 text-[#D97736] dark:text-[#F09A58]" />
+            关于开源项目与支持作者
+          </div>
+          <span className="rounded-full bg-[#FAF4EC] px-2.5 py-0.5 text-[11px] font-semibold text-[#8C6849] dark:bg-[#2C231C] dark:text-[#D9A77A]">
+            v{PROJECT_INFO.version} · {PROJECT_INFO.license}
+          </span>
+        </div>
+
+        <p className="mt-2 text-xs leading-relaxed text-[#6E6055] dark:text-[#A3968B]">
+          <strong>{PROJECT_INFO.name}</strong> 是一款免费开源、零广告、数据隐私自主掌控的猫咪科学喂食量计算器。如果它帮到了你和家里的毛孩子，欢迎到 GitHub 给项目点一颗 ⭐ Star，让更多养猫朋友发现它！
+        </p>
+
+        <div className="mt-4 flex flex-wrap gap-2.5">
+          <a
+            href={PROJECT_INFO.repoUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#D97736] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#C26528]"
+          >
+            <Star className="h-3.5 w-3.5 fill-white" />
+            去 GitHub 点个 Star 支持
+          </a>
+          <a
+            href={PROJECT_INFO.issuesUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#DDD4C8] bg-white px-4 py-2 text-xs font-semibold text-[#2C241E] hover:bg-[#FAF7F2] dark:border-[#3D352E] dark:bg-[#25211D] dark:text-[#F3EDE6] dark:hover:bg-[#2E2924]"
+          >
+            <MessageSquarePlus className="h-3.5 w-3.5 text-[#D97736] dark:text-[#F09A58]" />
+            提建议 / 反馈问题
+          </a>
+          <a
+            href={PROJECT_INFO.readmeUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#DDD4C8] bg-white px-4 py-2 text-xs font-semibold text-[#2C241E] hover:bg-[#FAF7F2] dark:border-[#3D352E] dark:bg-[#25211D] dark:text-[#F3EDE6] dark:hover:bg-[#2E2924]"
+          >
+            <ExternalLink className="h-3.5 w-3.5 text-[#7D6E63] dark:text-[#9E9287]" />
+            查看部署文档 / Docker 教程
+          </a>
         </div>
       </div>
 

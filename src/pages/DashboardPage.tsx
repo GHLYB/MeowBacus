@@ -12,9 +12,12 @@ import {
   Settings2,
   SlidersHorizontal,
   Sparkles,
+  Star,
   TrendingDown,
   TrendingUp,
+  X,
 } from 'lucide-react';
+import { PROJECT_INFO } from '../config/project';
 import { useApp } from '../context/AppContext';
 import { calculateDailyFeeding } from '../core/nutrition/engine';
 import { getTodayISO } from '../core/nutrition/age';
@@ -39,6 +42,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     getFoodById,
     addOrUpdateWeightRecord,
     saveCat,
+    showStarNudge,
+    dismissStarNudge,
     showToast,
   } = useApp();
 
@@ -191,6 +196,38 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
   return (
     <div className="space-y-5">
+      {/* 温柔的一次性开源 Star 轻提示条（累计实际使用 ≥2 次后才出现，关闭/点击后永不再弹） */}
+      {showStarNudge && (
+        <div className="flex flex-col justify-between gap-3 rounded-2xl border border-[#F2D5BC] bg-gradient-to-r from-[#FFF8F1] to-[#FFF2E4] px-4 py-3 text-xs shadow-2xs dark:border-[#4A3424] dark:from-[#2B2017] dark:to-[#241B14] sm:flex-row sm:items-center">
+          <div className="flex items-center gap-2 text-[#7D471F] dark:text-[#E9B487]">
+            <Star className="h-4 w-4 shrink-0 fill-amber-400 text-amber-500" />
+            <span>
+              <strong>喵算盘</strong>帮到你和毛孩子了吗？本项目完全免费开源且零广告，欢迎去 GitHub 点一颗 ⭐ Star 鼓励作者~
+            </span>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <a
+              href={PROJECT_INFO.repoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={dismissStarNudge}
+              className="inline-flex items-center gap-1 rounded-xl bg-[#D97736] px-3 py-1.5 font-semibold text-white shadow-2xs transition hover:bg-[#C26528]"
+            >
+              <Star className="h-3.5 w-3.5 fill-white" />
+              去点 Star
+            </a>
+            <button
+              type="button"
+              onClick={dismissStarNudge}
+              className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 font-medium text-[#8C6849] hover:bg-black/5 dark:text-[#BCA08A] dark:hover:bg-white/5"
+            >
+              <X className="h-3.5 w-3.5" />
+              不再提示
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* 顶部家庭喂食驾驶舱总览 */}
       <div className="rounded-2xl border border-[#EFECE6] bg-white p-5 shadow-xs dark:border-[#2E2924] dark:bg-[#1E1B18]">
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">

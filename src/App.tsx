@@ -7,8 +7,10 @@ import {
   Moon,
   Package,
   RefreshCw,
+  Star,
   Sun,
 } from 'lucide-react';
+import { PROJECT_INFO } from './config/project';
 import { AppProvider, useApp } from './context/AppContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { DashboardPage } from './pages/DashboardPage';
@@ -123,6 +125,26 @@ const AppShell: React.FC = () => {
               </button>
             )}
 
+            {/* GitHub Star 静态入口胶囊 */}
+            <a
+              href={PROJECT_INFO.repoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="前往 GitHub 给 MeowBacus 点个 Star 支持"
+              aria-label="前往 GitHub 给 MeowBacus 点个 Star"
+              className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#F2D5BC] bg-[#FFF8F1] px-2.5 py-1.5 text-xs font-semibold text-[#B85A1F] transition hover:border-[#D97736] hover:bg-[#FEEAD6] dark:border-[#4A3424] dark:bg-[#2A2018] dark:text-[#F0A76B] dark:hover:border-[#E88846] dark:hover:bg-[#35261B]"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                className="h-3.5 w-3.5 fill-current"
+              >
+                <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.58.23 2.75.11 3.04.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.26 5.67.41.36.78 1.06.78 2.14 0 1.54-.01 2.79-.01 3.17 0 .31.21.66.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
+              </svg>
+              <Star className="h-3 w-3 fill-amber-400 text-amber-500 dark:text-amber-400" />
+              <span className="hidden sm:inline">Star</span>
+            </a>
+
             {/* 深色 / 浅色模式一键切换按钮 */}
             <button
               type="button"
@@ -164,6 +186,35 @@ const AppShell: React.FC = () => {
             {activeTab === 'cats' && <CatsPage />}
             {activeTab === 'foods' && <FoodsPage />}
             {activeTab === 'settings' && <SettingsPage />}
+
+            {/* 极简开源页脚署名条 */}
+            <footer className="mt-10 border-t border-[#EFECE6] pt-5 text-center text-xs text-[#8C7B6E] dark:border-[#2A2520] dark:text-[#8E8278]">
+              <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+                <span className="font-semibold text-[#52463D] dark:text-[#C5B8AC]">
+                  {PROJECT_INFO.name} v{PROJECT_INFO.version}
+                </span>
+                <span>·</span>
+                <span>基于 {PROJECT_INFO.license} 免费开源</span>
+                <span>·</span>
+                <a
+                  href={PROJECT_INFO.repoUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-semibold text-[#D97736] hover:underline dark:text-[#F09A58]"
+                >
+                  觉得好用？欢迎到 GitHub 点一颗 ⭐ Star
+                </a>
+                <span>·</span>
+                <a
+                  href={PROJECT_INFO.issuesUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-[#2C241E] hover:underline dark:hover:text-[#F3EDE6]"
+                >
+                  建议与反馈
+                </a>
+              </div>
+            </footer>
           </>
         )}
       </main>

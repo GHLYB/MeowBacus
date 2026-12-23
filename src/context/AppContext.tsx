@@ -9,6 +9,12 @@ import React, {
 } from 'react';
 import { calculateDailyFeeding } from '../core/nutrition/engine';
 import { getTodayISO } from '../core/nutrition/age';
+import {
+  dismissStarNudge as persistDismissStarNudge,
+  getUsageActions,
+  incrementUsageActions,
+  isStarNudgeDismissed,
+} from '../config/project';
 import { indexedDbStorage } from '../storage/db';
 import { detectAndSelectStorage, getActiveStorage } from '../storage/runtime';
 import { buildDefaultSeedPayload } from '../storage/seed';
@@ -36,6 +42,8 @@ export interface AppContextValue {
   weightRecords: WeightRecord[];
   catEvents: CatEvent[];
   localDefaultSavedAt: string | null;
+  showStarNudge: boolean;
+  dismissStarNudge: () => void;
   toastMessage: string | null;
   showToast: (msg: string) => void;
   refreshFromStorage: (silent?: boolean) => Promise<void>;
@@ -100,8 +108,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
   const [localDefaultSavedAt, setLocalDefaultSavedAt] = useState<string | null>(
     null
   );
+  const [usageActions, setUsageActions] = useState<number>(() =>
+    getUsageActions()
+  );
+  const [starNudgeDismissed, setStarNudgeDismissed] = useState<boolean>(() =>
+    isStarNudgeDismissed()
+  );
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const lastSyncRef = useRef<number>(0);
+
+  const trackUserAction = useCallback(() => {
+    setUsageActions(incrementUsageActions());
+  }, []);
+
+  const dismissStarNudge = useCallback(() => {
+    persistDismissStarNudge();
+    setStarNudgeDismissed(true);
+  }, []);
+
+  const showStarNudge = !starNudgeDismissed && usageActions >= 2;
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -348,9 +373,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       }
 
       await reloadFromActiveStorage();
+      trackUserAction();
       showToast(`已保存猫咪档案：${updatedCat.name}`);
     },
-    [feedingPlans, foods, weightRecords, reloadFromActiveStorage, showToast]
+    [feedingPlans, foods, weightRecords, reloadFromActiveStorage, trackUserAction, showToast]
   );
 
   const deleteCat = useCallback(
@@ -372,9 +398,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       };
       await getActiveStorage().saveFood(updated);
       await reloadFromActiveStorage();
+      trackUserAction();
       showToast(`已保存猫粮：${updated.name}`);
     },
-    [reloadFromActiveStorage, showToast]
+    [reloadFromActiveStorage, trackUserAction, showToast]
   );
 
   const deleteFood = useCallback(
@@ -393,9 +420,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
         updatedAt: new Date().toISOString(),
       });
       await reloadFromActiveStorage();
+      trackUserAction();
       showToast('已更新喂养与喂食器方案');
     },
-    [reloadFromActiveStorage, showToast]
+    [reloadFromActiveStorage, trackUserAction, showToast]
   );
 
   const addOrUpdateWeightRecord = useCallback(
@@ -493,8 +521,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       }
 
       await reloadFromActiveStorage();
+      trackUserAction();
     },
-    [cats, feedingPlans, foods, weightRecords, reloadFromActiveStorage, showToast]
+    [cats, feedingPlans, foods, weightRecords, reloadFromActiveStorage, trackUserAction, showToast]
   );
 
   const deleteWeightRecord = useCallback(
@@ -601,6 +630,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       weightRecords,
       catEvents,
       localDefaultSavedAt,
+      showStarNudge,
+      dismissStarNudge,
       toastMessage,
       showToast,
       refreshFromStorage,
@@ -637,6 +668,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({
       weightRecords,
       catEvents,
       localDefaultSavedAt,
+      showStarNudge,
+      dismissStarNudge,
       toastMessage,
       showToast,
       refreshFromStorage,
